@@ -150,6 +150,31 @@ word, but their `bip` field is empty; the other ten rows are tagged. The referen
 copy of `bip-0362.md` is version 0.8.0. The 0.8.1 changelog says no test vector changed, and this
 run is consistent with that.
 
+*Correction (2026-12-09).* The first sentence of finding 5 is wrong. Rows 7 and 10 are tagged
+(`history-07`, `history-10`) on classifications inside extraction vector E-y, and row 8
+(`history-08`) on a classification inside E-i. Those transactions reveal the leaves the rows
+depend on. H17, H14 and H11 repeat the rows without a tag. This check looked only at the top-level
+`bip` field of the history vectors. Its numbers are not affected.
+
+## Response from the vector author (2026-12-09)
+
+duncan0k replied on pull request 2294 and updated the reference repository to 0.8.1 in commit
+`735bb6fc7022ef3f644e7b27fe92083ddb5e60b7`. The BIP text and the 145 vectors stay as they are for
+now. The reference README now states R1 to R5 and the P2PK and bare-multisig templates. The
+templates allow any push opcode for a key, which settles C42 and C43. The reply agrees that
+findings 3 and 4 hold. Stating the rules and templates in the BIP and adding vectors for finding 4
+are noted for a later revision. The correction to finding 5 above follows the reply.
+
+Rerun against that commit:
+
+* `bip-0362.md` is byte-identical to the pinned copy (SHA-256 `6fdb3e01…f42ebc6`).
+* In `test_vectors.json` only `extraction_notes` differs (SHA-256 now
+  `625d77388e292d5c11cb607824277b0bdfbf6031e76b16ff06ad2bd28b9edc9a`).
+* The result is unchanged: 108 of 109 level vectors agree (C42 differs), and 36 of 36 extraction
+  vectors agree.
+
+The pinned inputs in `spec/` are not changed.
+
 ## Limits of this check
 
 * One implementer wrote and audited it. The first run of the level vectors agreed on 105 of 109;
