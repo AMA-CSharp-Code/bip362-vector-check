@@ -17,7 +17,10 @@ The text does not say which byte strings in a transaction count as public keys t
       revealed leaf script, and a stack item of a P2TR/P2MR script-path spend.
   R4  Scripts are decoded up to the first push that runs past the end; earlier pushes count.
       OP_SUCCESSx and unknown leaf versions do not stop decoding.
-Inferred from BIP 340-342 and the vector descriptions, not from BIP 362 itself.
+  R5  A classifier treats the keys carried by a revealed script or leaf in its evidence as
+      published (keys_in_revealed), even when the evidence lists no published key.
+R1-R5 are inferred from BIP 340-342 and the vectors' descriptions and expected results, not from
+BIP 362 itself; ablate.py shows which vectors depend on each.
 """
 from dataclasses import dataclass, field
 from typing import List, Optional

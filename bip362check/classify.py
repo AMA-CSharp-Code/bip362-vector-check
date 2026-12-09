@@ -68,7 +68,7 @@ def leaf_hashes(leaf: Leaf) -> List[bytes]:
 
 def published_key_hashes(ev: Evidence) -> set:
     """HASH160 of the six encodings of every published key (Derived condition, first bullet)."""
-    from .extract import keys_in_revealed  # keys carried by revealed scripts and leaves (R1-R3)
+    from .extract import keys_in_revealed  # R5: keys carried by revealed scripts and leaves
     hs = set()
     for k in list(ev.published_keys) + keys_in_revealed(ev):
         x = crypto.key_x(k)
@@ -111,6 +111,8 @@ def derived(t, ev: Evidence) -> bool:
 
 
 def assign_level(spk: bytes, ev: Evidence) -> str:
+    # ev.bip360_active changes no level: Limitations bullet 1 classifies a v2/32 output as P2MR
+    # before activation, and the count rule for P2MR does not depend on it.
     t = classify_type(spk)
     # Structural condition and the P2PK/P2MS/P2TR rows: classified from the scriptPubKey alone.
     if t.kind in ("P2PK", "P2MS"):
@@ -128,5 +130,3 @@ def assign_level(spk: bytes, ev: Evidence) -> str:
     if ev.complete:
         return ON_SPEND
     return UNDETERMINED
-    # bip360_active changes no level: Limitations bullet 1 classifies a v2/32 output as P2MR
-    # before activation, and the count rule for P2MR does not depend on it.
