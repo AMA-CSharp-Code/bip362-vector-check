@@ -174,5 +174,6 @@ run is consistent with that.
 
 ## Licence
 
-The code has no licence yet. The files in `spec/` are copies under their sources' licences:
-BIP 362, BSD-2-Clause or CC0-1.0; the vectors, CC0-1.0; BIP 360, BSD-3-Clause.
+The code (`bip362check/`, `run_vectors.py`, `ablate.py`, `tests/`) is under the MIT licence; see
+`LICENSE`. This README is under CC BY 4.0. The files in `spec/` are copies under their sources'
+licences: BIP 362, BSD-2-Clause or CC0-1.0; the vectors, CC0-1.0; BIP 360, BSD-3-Clause.
