@@ -1,0 +1,3 @@
+bip-0362.md  duncan0k/bips@89b9ef8ea23564372654097ddc5e0618172a7a8d
+test_vectors.json  duncan0k/pubkey-exposure-classification@148e96180470a113fe326ba62279c3f39c648874
+bip-0360.mediawiki  bitcoin/bips@0eb2775bd8fffe05fabc61a6a263db0f9f503a1a
