@@ -7,7 +7,7 @@ written from the specification text alone.
 
 | Input | Source | SHA-256 of the file |
 | --- | --- | --- |
-| BIP 362 text, version 0.8.1 | `duncan0k/bips@89b9ef8ea23564372654097ddc5e0618172a7a8d` (head of bitcoin/bips#2294 on 2026-12-09), `bip-0362.md` | `6fdb3e01...4df4883ca`* |
+| BIP 362 text, version 0.8.1 | `duncan0k/bips@89b9ef8ea23564372654097ddc5e0618172a7a8d` (head of bitcoin/bips#2294 on 2026-12-09), `bip-0362.md` | `6fdb3e01...f42ebc6`* |
 | Test vectors | `duncan0k/pubkey-exposure-classification@148e96180470a113fe326ba62279c3f39c648874`, `test_vectors.json` | `c9966ddf631f66039f925f6a858a0bd71373739c78b3bb8f640135e4df4883ca` |
 | BIP 360 text (P2MR hashing and control block) | `bitcoin/bips@0eb2775bd8fffe05fabc61a6a263db0f9f503a1a`, `bip-0360.mediawiki` | `d010d3ec60bc04a049960b62939433a75301c57d88c9e77ecc9a48f4fd0cafcd` |
 
