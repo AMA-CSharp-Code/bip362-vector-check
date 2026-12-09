@@ -26,7 +26,7 @@ from dataclasses import dataclass, field
 from typing import List, Optional
 
 from . import crypto
-from .classify import Evidence, Leaf
+from .evidence import Evidence, Leaf
 from .script import decode, pushed_items, witness_program
 
 
@@ -108,9 +108,16 @@ class _Keys:
         for it in items:
             self.add_x(crypto.sec_key_x(it))
 
-    def any_items(self, items):        # R2 + R3 (taproot contexts only)
+    def leaf_pushes(self, items):      # R2 + R3: pushes of a revealed leaf script
         for it in items:
             self.add_x(crypto.key_x(it))
+
+    def stack_items(self, items):      # R2 + R3: stack items of a P2TR/P2MR script-path spend
+        for it in items:
+            self.add_x(crypto.key_x(it))
+
+    def internal_key(self, cb):        # R3: internal key of a valid P2TR control block
+        self.add_x(crypto.key_x(cb[1:33]))
 
 
 def _reveal_leaf(witness: List[bytes], kind: str):
@@ -168,10 +175,10 @@ def extract(tx: Tx, prevout_scripts: List[bytes], bip360_active: bool) -> Eviden
             if rv:
                 leaf, cb, stack = rv
                 leaves.append(leaf)
-                keys.any_items(_script_pushes(leaf.script))   # R3: leaf pushes
-                keys.any_items(stack)                          # R3: script-path stack items
+                keys.leaf_pushes(_script_pushes(leaf.script))
+                keys.stack_items(stack)
                 if kind == "P2TR":
-                    keys.add_x(crypto.key_x(cb[1:33]))         # R3: internal key
+                    keys.internal_key(cb)
     ev = Evidence([x.to_bytes(32, "big") for x in keys.xs], scripts, leaves, None, False, bip360_active)
     return ev
 

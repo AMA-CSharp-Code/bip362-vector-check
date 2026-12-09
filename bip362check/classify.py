@@ -9,40 +9,14 @@ test_vectors.json uses:
   complete         the derived condition was checked against every confirmed transaction
   bip360_active    whether BIP 360 is in force (affects no level; see note in assign_level)
 """
-from dataclasses import dataclass, field
 from typing import List, Optional
 
-from . import crypto
+from . import crypto, extract
+from .evidence import Evidence, Leaf
 from .script import classify_type
 
 AT_REST, ON_SPEND, NOT_EXPOSED, UNDETERMINED = (
     "EXPOSED_AT_REST", "EXPOSED_ON_SPEND", "NOT_EXPOSED", "UNDETERMINED")
-
-
-@dataclass
-class Leaf:
-    version: int
-    script: bytes
-    path: List[bytes]
-
-
-@dataclass
-class Evidence:
-    published_keys: List[bytes] = field(default_factory=list)
-    revealed_scripts: List[bytes] = field(default_factory=list)
-    revealed_leaves: List[Leaf] = field(default_factory=list)
-    own_spend_count: Optional[int] = None
-    complete: bool = False
-    bip360_active: bool = False
-
-    @staticmethod
-    def from_json(e: dict) -> "Evidence":
-        return Evidence(
-            [bytes.fromhex(k) for k in e["published_keys"]],
-            [bytes.fromhex(s) for s in e["revealed_scripts"]],
-            [Leaf(l["version"], bytes.fromhex(l["script"]), [bytes.fromhex(h) for h in l["path"]])
-             for l in e["revealed_leaves"]],
-            e["own_spend_count"], e["complete"], e["bip360_active"])
 
 
 def compact_size(n: int) -> bytes:
@@ -68,9 +42,9 @@ def leaf_hashes(leaf: Leaf) -> List[bytes]:
 
 def published_key_hashes(ev: Evidence) -> set:
     """HASH160 of the six encodings of every published key (Derived condition, first bullet)."""
-    from .extract import keys_in_revealed  # R5: keys carried by revealed scripts and leaves
     hs = set()
-    for k in list(ev.published_keys) + keys_in_revealed(ev):
+    # R5: keys carried by revealed scripts and leaves count as published.
+    for k in list(ev.published_keys) + extract.keys_in_revealed(ev):
         x = crypto.key_x(k)
         if x is None:
             continue  # not a public key under Terminology
@@ -80,13 +54,19 @@ def published_key_hashes(ev: Evidence) -> set:
 
 
 def leaf_requires_pq_signature(leaf: Leaf) -> Optional[bool]:
-    """Post-quantum leaf exception. BIP 362 (EXPOSED_AT_REST): 'BIP 360 defines no post-quantum
+    """Whether spending through this leaf requires a post-quantum signature: True, False, or None
+    if the implementation cannot tell. BIP 362 (EXPOSED_AT_REST): 'BIP 360 defines no post-quantum
     signature check, and at the time of writing the consensus rules give a leaf no other way to
-    require one, so under those rules every revealed leaf discloses the outputs it matches.'"""
+    require one, so under those rules every revealed leaf discloses the outputs it matches.'
+    So the answer under today's rules is always False. No published vector exercises True or None;
+    tests/test_spec_edges.py does, by replacing this function."""
     return False
 
 
-def derived(t, ev: Evidence) -> bool:
+def derived(t, ev: Evidence) -> Optional[bool]:
+    """The derived condition. True: met. False: not met by this evidence. None (P2MR only): a
+    revealed leaf matches but the implementation cannot tell whether the post-quantum leaf
+    exception applies, and no other revealed leaf discloses the output."""
     if t.kind in ("P2PKH", "P2WPKH"):
         return t.payload in published_key_hashes(ev)
     if t.kind == "P2SH":
@@ -97,16 +77,20 @@ def derived(t, ev: Evidence) -> bool:
     if t.kind == "P2WSH":
         return any(t.payload == crypto.sha256(s) for s in ev.revealed_scripts)
     if t.kind == "P2MR":
+        cannot_tell = False
         for leaf in ev.revealed_leaves:
             hashes = leaf_hashes(leaf)
             if t.payload not in hashes:
                 continue
-            depth_zero = t.payload == hashes[0]
+            if t.payload == hashes[0]:
+                return True  # depth zero: BIP 360 lets anyone spend it, so the exception is off
             pq = leaf_requires_pq_signature(leaf)
-            if depth_zero or pq is False:
+            if pq is False:
                 return True
-            # pq is True: the exception applies; pq is None: cannot tell, leaf not usable.
-        return False
+            if pq is None:
+                cannot_tell = True
+            # pq is True: the exception applies and this leaf does not disclose the output.
+        return None if cannot_tell else False
     return False
 
 
@@ -123,8 +107,11 @@ def assign_level(spk: bytes, ev: Evidence) -> str:
     if t.kind not in ("P2PKH", "P2WPKH", "P2SH", "P2WSH", "P2MR"):
         return UNDETERMINED  # unrecognized, other witness version/program, non-standard
     # Hash-committed types (Classification Under Partial History).
-    if derived(t, ev):
+    d = derived(t, ev)
+    if d:
         return AT_REST
+    if d is None:
+        return UNDETERMINED  # 'it cannot use that leaf to disclose the output ... UNDETERMINED'
     if t.kind != "P2MR" and ev.own_spend_count is not None and ev.own_spend_count > 0:
         return AT_REST
     if ev.complete:

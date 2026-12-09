@@ -4,6 +4,8 @@ import sys
 import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+from bip362check import classify  # noqa: E402
+from bip362check.classify import AT_REST, ON_SPEND, UNDETERMINED, Evidence, Leaf, assign_level, leaf_hashes  # noqa: E402
 from bip362check.extract import _reveal_leaf  # noqa: E402
 
 LEAF = bytes.fromhex("20c6047f9441ed7d6d3045406e95c07cd85c778e4b8cef3ca7abac09b95c709ee5ac")
@@ -52,6 +54,58 @@ class P2mrAnnexThreshold(unittest.TestCase):
                 for wit in (w, w2):
                     self.assertIsNone(_reveal_leaf(wit, "P2MR"))
                     self.assertIsNone(self.bip360_reading(wit))
+
+
+class PostQuantumLeafException(unittest.TestCase):
+    """EXPOSED_AT_REST, post-quantum leaf exception. Under today's rules no leaf can require a
+    post-quantum signature, so no published vector reaches these branches; here the answer to
+    'does this leaf require one' is supplied by the test."""
+
+    def setUp(self):
+        self.leaf = Leaf(0xC0, LEAF, [NODE])
+        k0, root = leaf_hashes(self.leaf)
+        self.depth1 = b"\x52\x20" + root   # P2MR output whose root is one step above the leaf
+        self.depth0 = b"\x52\x20" + k0     # P2MR output whose root is the leaf hash itself
+        self.ev = Evidence(revealed_leaves=[self.leaf], own_spend_count=0, complete=True, bip360_active=True)
+        self.orig = classify.leaf_requires_pq_signature
+
+    def tearDown(self):
+        classify.leaf_requires_pq_signature = self.orig
+
+    def level(self, spk, answer, ev=None):
+        classify.leaf_requires_pq_signature = lambda leaf: answer
+        return assign_level(spk, ev or self.ev)
+
+    def test_leaf_without_pq_requirement_discloses(self):
+        self.assertEqual(self.level(self.depth1, False), AT_REST)
+
+    def test_leaf_requiring_pq_signature_does_not_disclose(self):
+        self.assertEqual(self.level(self.depth1, True), ON_SPEND)
+
+    def test_cannot_tell_is_undetermined(self):
+        self.assertEqual(self.level(self.depth1, None), UNDETERMINED)
+
+    def test_depth_zero_discloses_whatever_the_leaf_requires(self):
+        for answer in (False, True, None):
+            self.assertEqual(self.level(self.depth0, answer), AT_REST)
+
+    def test_another_leaf_of_the_same_tree_can_still_disclose(self):
+        ka = leaf_hashes(Leaf(0xC0, LEAF, []))[0]
+        kb = leaf_hashes(Leaf(0xC0, b"\x51", []))[0]
+        leaf_a, leaf_b = Leaf(0xC0, LEAF, [kb]), Leaf(0xC0, b"\x51", [ka])
+        root = leaf_hashes(leaf_a)[1]
+        self.assertEqual(root, leaf_hashes(leaf_b)[1])  # both leaves give the same root
+        spk = b"\x52\x20" + root
+        answers = {LEAF: None, b"\x51": False}
+        classify.leaf_requires_pq_signature = lambda leaf: answers[leaf.script]
+        only_a = Evidence(revealed_leaves=[leaf_a], own_spend_count=0, complete=True, bip360_active=True)
+        both = Evidence(revealed_leaves=[leaf_a, leaf_b], own_spend_count=0, complete=True, bip360_active=True)
+        self.assertEqual(assign_level(spk, only_a), UNDETERMINED)
+        self.assertEqual(assign_level(spk, both), AT_REST)
+
+    def test_exception_does_not_survive_incomplete_history(self):
+        ev = Evidence(revealed_leaves=[self.leaf], own_spend_count=0, complete=False, bip360_active=True)
+        self.assertEqual(self.level(self.depth1, True, ev), UNDETERMINED)
 
 
 if __name__ == "__main__":
